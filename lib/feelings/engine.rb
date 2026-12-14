@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "json"
+
 module Feelings
   # Shared machinery behind every like/like?/most_like/match call: builds
   # wire questions, calls (or replays) the judge once per invocation, and
@@ -100,7 +102,7 @@ module Feelings
           raise ReplayMismatch, "tape has no more entries but a question for #{id.inspect} was asked"
         end
 
-        unless entry.value == state["value"] && entry.question == question
+        unless same_wire?(entry.value, state["value"]) && same_wire?(entry.question, question)
           raise ReplayMismatch,
                 "tape entry does not match the question asked for #{id.inspect}: " \
                 "expected value=#{entry.value.inspect} question=#{entry.question.inspect}, " \
@@ -112,6 +114,15 @@ module Feelings
         answers[id] = answer
       end
       answers
+    end
+
+    # A tape loaded with Tape.from_json has symbol keys where the question
+    # being asked has string keys, so a recorded value or question that is
+    # not == is compared as the JSON the judge would receive.
+    def same_wire?(recorded, asked)
+      recorded == asked || JSON.generate([recorded]) == JSON.generate([asked])
+    rescue JSON::GeneratorError
+      false
     end
 
     # Classifies a Noul probability into "yes"/"maybe"/"no". With at_least:
